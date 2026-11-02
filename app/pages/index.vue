@@ -4,6 +4,7 @@ import { Plus, Wallet } from 'lucide-vue-next'
 import { formatPercentage, formatPesewas } from '#shared/money/format'
 import { percentageOfPesewas } from '#shared/money/pesewas'
 import type { DashboardRange } from '#shared/schemas/reports'
+import { ACCOUNT_TYPE_LABELS } from '#shared/schemas/accounts'
 import { todayInTimezone } from '#shared/period/dates'
 
 useHead({ title: 'Dashboard — Jara' })
@@ -198,6 +199,28 @@ onActivated(() => {
               :available-pesewas="headroom.availablePesewas"
             />
           </div>
+
+          <!-- Balances as the server derived them, only displayed here -->
+          <ul class="j-rows" aria-label="Account balances" style="margin-top: 24px">
+            <li v-for="account in dashboard.accounts" :key="account.accountId" class="j-account-row is-readonly">
+              <div class="min-w-0">
+                <p class="t">{{ account.name }}</p>
+                <p class="j-small">
+                  {{ ACCOUNT_TYPE_LABELS[account.type] }}
+                  <template v-if="account.institution">· {{ account.institution }}</template>
+                </p>
+                <p v-if="account.balancePesewas < 0" class="j-small">
+                  Below zero — check the opening balance or look for missing income.
+                </p>
+              </div>
+              <MoneyAmount
+                class="amt"
+                :pesewas="account.balancePesewas"
+                :tone="account.balancePesewas < 0 ? 'expense' : 'neutral'"
+              />
+            </li>
+          </ul>
+          <NuxtLink to="/settings" class="j-link" style="margin-top: 14px">Manage accounts</NuxtLink>
         </template>
         <p v-if="!hasEarnedOrSpent" class="j-lede" style="margin-top: 32px">
           <strong style="font-weight: 500; color: var(--foreground)">Record some income and expenses.</strong>

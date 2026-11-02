@@ -504,3 +504,54 @@ test.describe('a goal\'s page', () => {
     await expect(page.getByRole('listitem').filter({ hasText: 'E2E Vault' }).getByText('GH₵0.00', { exact: true })).toBeVisible()
   })
 })
+
+test.describe('the dashboard lists each account', () => {
+  test('shows every active balance, flags a negative one, and leaves out archived accounts', async ({ page }) => {
+    await signUp(page)
+    await completeOnboarding(page)
+    await addAccount(page, 'E2E Cash', '100')
+    await addAccount(page, 'E2E MoMo', '0')
+    await addAccount(page, 'E2E Zold', '25')
+
+    // Spend more than MoMo holds, so its derived balance goes below zero.
+    await gotoReady(page, '/transactions')
+    await page.getByRole('button', { name: 'Add transaction' }).first().click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByRole('button', { name: 'Expense' }).click()
+    await sheet.getByLabel('Amount').fill('150')
+    await sheet.getByLabel('Account').selectOption({ label: 'E2E MoMo · Mobile Money' })
+    await sheet.getByLabel('Category').selectOption({ label: 'Food & Groceries' })
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+
+    await gotoReady(page, '/settings')
+    await page.getByRole('listitem').filter({ hasText: 'E2E Zold' }).getByRole('button', { name: 'Archive' }).click()
+    await page.getByRole('alertdialog', { name: 'Archive E2E Zold?' }).getByRole('button', { name: 'Archive' }).click()
+    await expect(page.getByRole('listitem').filter({ hasText: 'E2E Zold' }).getByRole('button', { name: 'Restore' })).toBeVisible()
+
+    await gotoReady(page, '/')
+    const rows = page.getByRole('list', { name: 'Account balances' }).getByRole('listitem')
+    const cash = rows.filter({ hasText: 'E2E Cash' })
+    const momo = rows.filter({ hasText: 'E2E MoMo' })
+    const note = 'Below zero — check the opening balance or look for missing income.'
+
+    await expect(rows).toHaveCount(2)
+    await expect(cash).toBeVisible()
+    await expect(momo).toBeVisible()
+    await expect(rows.filter({ hasText: 'E2E Zold' })).toHaveCount(0)
+
+    // Cash opened with 100 and was untouched; MoMo opened with 0 and spent 150.
+    await expect(cash.getByText('GH₵100.00', { exact: true })).toBeVisible()
+    await expect(cash.locator('.text-expense')).toHaveCount(0)
+    await expect(cash.getByText(note)).toHaveCount(0)
+    await expect(momo.locator('.text-expense')).toHaveText('-GH₵150.00')
+    await expect(momo.getByText(note)).toBeVisible()
+
+    // Liquid is the sum over the active accounts: 100 + (0 − 150) = −50.
+    // The funds map drops the decimals when they are zero.
+    const liquidFigure = page.locator('.j-stack-labels > div')
+      .filter({ has: page.locator('dt', { hasText: 'Liquid, all accounts' }) })
+      .locator('dd')
+    await expect(liquidFigure).toHaveText('-GH₵50')
+  })
+})
