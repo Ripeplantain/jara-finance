@@ -31,6 +31,8 @@ const moreItems = [
   { to: '/settings', label: 'Settings', icon: Settings }
 ]
 
+useIdleLogout()
+
 const route = useRoute()
 const { open: openAdd } = useAddTransaction()
 const moreOpen = ref(false)

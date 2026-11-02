@@ -43,6 +43,9 @@ async function submit() {
   <div>
     <h1 class="font-display text-[2.25rem] leading-[1.1] sm:text-[2.5rem]">Welcome back</h1>
     <p class="mt-3 text-[0.95rem] text-muted-foreground">Sign in to pick up where you left off.</p>
+    <p v-if="route.query.reason === 'idle'" class="status-strip mt-5" role="status">
+      You were signed out after a while without activity.
+    </p>
 
     <form class="mt-8 flex flex-col gap-5" @submit.prevent="submit">
         <div class="flex flex-col gap-2">
