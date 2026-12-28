@@ -19,80 +19,48 @@ viewport is an afterthought.
 
 ## Product Purpose
 
-Jara answers three questions from a user's own ledger: where the money went, what
-is left, and what they can afford right now. Success is a user trusting a figure
-on screen enough to act on it — to make or not make a purchase — without opening
-a calculator or three banking apps.
+Jara answers one question every month: what is left? The user plans income, bills,
+expenses, savings and debt, logs money as it moves, and reads planned against
+actual. Success is a user trusting that figure enough to act on it without
+opening a spreadsheet.
 
 ## Positioning
 
-Two mechanisms a neighbouring app could not truthfully copy:
+**A budget spreadsheet's simplicity, without its mistakes.** Planning a month is
+listing names and amounts. What a spreadsheet gets wrong, Jara enforces: every
+figure on screen belongs to the month on screen, two items with the same name
+never count twice, and correcting an old transaction corrects everything after it.
 
-1. **A conservative, stated affordability formula.**
-   `available = liquid − committedSavings − remainingBudgetedSpend`, and
-   `verdict = compare(price, available)` with a third state, `tight`, at 85% of
-   available. "Available" deliberately subtracts money already promised to a
-   goal and money budgeted but not yet spent, so the answer is what the user can
-   spend *without breaking a plan they already made* — not what is merely
-   sitting in their accounts. The formula is one pure function in
-   `shared/money/affordability.ts` and is unit-tested at its edges.
-2. **The AI never does arithmetic.** The coach calls a read-only tool, receives
-   numbers, and explains them. If a figure is not in a tool result, Salo does not
-   state it. The UI and the AI call the same `/api/affordability` endpoint, so the
-   number on screen and the number Salo quotes cannot diverge.
-
-The product's claim is therefore not "insight" but **arithmetic the user can
-audit**.
+The product's claim is **arithmetic the user can audit**.
 
 ## Operating Context
 
-- Money lives in three parallel places — physical cash, Mobile Money, and a bank
-  account that is often the least-used of the three. Balances are derived from a
-  ledger, never stored.
+- Money lives in cash, Mobile Money and a bank account. Jara deliberately does not
+  track where it sits, only what was planned and what happened.
 - Currency is GHS, displayed as GH₵. Default timezone `Africa/Accra`, set per
   user at onboarding, and it decides what "this month" means for every figure.
-- Periods are monthly, with `this_month`, `last_month`, `last_30_days`,
-  `this_year`, `all_time`.
-- Income frequency is a profile fact (the user says how often they are paid), and
-  expected monthly income is optional because for many users it genuinely varies.
-- A transfer between one's own accounts is neither income nor expense — a
-  distinction most consumer finance UIs get wrong and this one enforces in the
-  database.
-- The AI coach is rate-limited to a daily message allowance (default 25), so its
-  answers are a scarce resource the UI should not waste.
+- Everything is monthly.
 
 ## Capabilities and Constraints
 
-**Ships today:** email/password auth, onboarding (name, timezone, pay frequency,
-optional expected income), accounts (cash / MoMo / bank, archivable), a
-transaction ledger with income, expense and two-row transfers, 19 seeded system
-categories plus user categories, monthly budgets with per-category limits and
-pace tracking, savings goals with tracked and backed contributions, deterministic
-insights, and an AI coach with eight read-only tools.
+**Ships today:** email/password auth, onboarding (name, timezone), a monthly plan in
+five groups with copy-from-last-month and optional carry-over, transactions,
+planned against actual, a breakdown of where money went, and savings goals.
 
 **Hard technical constraints, enforced in code and tests:**
 
 1. Money is integer pesewas, never a float.
-2. Balances come only from `server/services/balances.ts` and are never stored.
+2. Totals are derived from entries and never stored.
 3. Every user-data query filters `userId` in its SQL `where` clause.
-4. The AI never does arithmetic — it calls a tool and explains the result.
-5. A transfer is two rows sharing a `transferGroupId`, in one transaction, and is
-   never income or expense.
-6. Schema changes go through generated Drizzle migrations.
+4. Schema changes go through generated Drizzle migrations.
 
 Design work lives in `app/` and may not compute a financial figure in a
 component, nor render money except through the `MoneyAmount` contract.
 
-Affordability is a first-class product surface. `/afford` makes “can I afford
-this?” the primary act, while the dashboard presents the same server-provided
-headroom as its leading figure. Both call `/api/affordability`, as does Salo's
-read-only affordability tool, so their answers cannot drift apart.
-
 ## Brand Commitments
 
 - Name: the app is **Jara Finance**, shortened to **Jara** everywhere in the
-  interface; the AI coach inside it is **Salo**. Tagline in the repo: "Know
-  where your money goes, what you can afford, and what to do next."
+  interface.
 - Voice: plain and specific. States the figure and where it came from. Says "it
   does not have that number" rather than guessing.
 - **Never judgmental or preachy.** Red alarms, scolding copy and guilt as a
@@ -101,7 +69,7 @@ read-only affordability tool, so their answers cannot drift apart.
 - **Never the crypto/hype aesthetic.** Neon on near-black, glow edges and
   breathless motion read as a scam to this audience.
 - Binding visual constraints the user set directly: the brand mark is a
-  **geometric open-loop J**, distinct from Salo's coach avatar, and the app
+  **geometric open-loop J**, and the app
   carries a **real, self-hosted typeface** (via `@nuxt/fonts`) rather than the
   browser default stack. The visual system is **Modern Financial Minimalism**:
   warm paper, ink text, deep teal action, sparing champagne, serif figures
@@ -113,11 +81,8 @@ read-only affordability tool, so their answers cannot drift apart.
 ## Evidence on Hand
 
 - `README.md` is current and is the closest thing to a spec.
-- `server/database/seed-data.ts` — 19 real system categories.
-- Working API surface across dashboard, transactions, budgets, goals, insights,
-  affordability and the AI chat.
 - Jara's open-loop J appears in the shell, auth layout, SVG favicon, PNG app
-  icons and ICO. Salo uses a separate conversational avatar.
+  icons and ICO.
 - Fraunces and Instrument Sans are configured through `@nuxt/fonts` and self-hosted at build time.
 - **Absences that must not be fabricated:** there are no users, no customers, no
   testimonials, no press, no pricing, no benchmarks, no funding, no partnerships,
@@ -135,8 +100,7 @@ read-only affordability tool, so their answers cannot drift apart.
    one that will not break a plan the user already made.
 4. **Report, never lecture.** Name the fact and what it implies. The user decides
    what it means about them.
-5. **Three places, one answer.** Cash, MoMo and bank are an implementation
-   detail of the user's life, not a structure the interface should impose.
+5. **Few things, done plainly.** A new feature has to earn its place on three screens.
 
 ## Accessibility & Inclusion
 

@@ -8,5 +8,5 @@ export default defineEventHandler(async (event) => {
   const { id } = parseParams(event, z.object({ id: uuidSchema }))
   const input = await parseBody(event, contributeToGoalSchema)
   setResponseStatus(event, 201)
-  return withDomainErrors(() => contributeToGoal(user.id, id, input))
+  return withDomainErrors(() => contributeToGoal(useDb(), user.id, id, input))
 })

@@ -6,5 +6,5 @@ import { getGoalDetail } from '../../services/goals'
 export default defineEventHandler(async (event) => {
   const { user, profile } = await requireProfile(event)
   const { id } = parseParams(event, z.object({ id: uuidSchema }))
-  return withDomainErrors(() => getGoalDetail(user.id, profile.timezone, id))
+  return withDomainErrors(() => getGoalDetail(useDb(), user.id, profile.timezone, id))
 })

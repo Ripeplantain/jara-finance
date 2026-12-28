@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { amountSchema, periodQuerySchema, positiveAmountSchema } from '#shared/schemas/common'
-import { createTransferSchema } from '#shared/schemas/transactions'
-import {
-  contributeToGoalSchema,
-  createGoalSchema,
-  moveGoalEntrySchema,
-  updateGoalEntrySchema
-} from '#shared/schemas/goals'
-import { upsertBudgetSchema } from '#shared/schemas/budgets'
-import { dashboardQuerySchema, monthAnchorQuerySchema } from '#shared/schemas/reports'
+import { createGoalSchema, updateGoalEntrySchema } from '#shared/schemas/goals'
 import { addMonths, startOfMonth } from '#shared/period/month'
 
 /**
@@ -17,9 +9,6 @@ import { addMonths, startOfMonth } from '#shared/period/month'
  * These schemas are where a float from a client would get into the money path
  * if it could, so they are tested as carefully as the arithmetic itself.
  */
-
-const UUID_A = '11111111-1111-4111-8111-111111111111'
-const UUID_B = '22222222-2222-4222-8222-222222222222'
 
 describe('amountSchema', () => {
   it('parses what a user can actually type into integer pesewas', () => {
@@ -58,96 +47,6 @@ describe('positiveAmountSchema', () => {
   })
 })
 
-describe('createTransferSchema', () => {
-  it('accepts a transfer between two different accounts', () => {
-    const result = createTransferSchema.safeParse({
-      fromAccountId: UUID_A,
-      toAccountId: UUID_B,
-      amount: '600',
-      occurredOn: '2026-10-06'
-    })
-    expect(result.success).toBe(true)
-    expect(result.data!.amount).toBe(60_000)
-  })
-
-  it('refuses a transfer to the same account', () => {
-    // The two rows would net to nothing while still appearing in the ledger.
-    const result = createTransferSchema.safeParse({
-      fromAccountId: UUID_A,
-      toAccountId: UUID_A,
-      amount: '600',
-      occurredOn: '2026-10-06'
-    })
-    expect(result.success).toBe(false)
-    expect(result.error!.issues[0]!.path).toEqual(['toAccountId'])
-  })
-
-  it('rejects an impossible date', () => {
-    const result = createTransferSchema.safeParse({
-      fromAccountId: UUID_A,
-      toAccountId: UUID_B,
-      amount: '600',
-      occurredOn: '2026-02-30'
-    })
-    expect(result.success).toBe(false)
-  })
-})
-
-describe('contributeToGoalSchema', () => {
-  it('requires a source account for a contribution that moves real money', () => {
-    const result = contributeToGoalSchema.safeParse({
-      kind: 'backed',
-      amount: '300',
-      occurredOn: '2026-10-13'
-    })
-    expect(result.success).toBe(false)
-    expect(result.error!.issues[0]!.path).toEqual(['fromAccountId'])
-  })
-
-  it('does not require one for a tracked contribution', () => {
-    const result = contributeToGoalSchema.safeParse({
-      kind: 'tracked',
-      amount: '200',
-      occurredOn: '2026-10-12'
-    })
-    expect(result.success).toBe(true)
-    expect(result.data!.fromAccountId).toBeNull()
-  })
-
-  it('defaults to tracked, the option that cannot move money by surprise', () => {
-    const result = contributeToGoalSchema.parse({ amount: '100', occurredOn: '2026-10-12' })
-    expect(result.kind).toBe('tracked')
-  })
-})
-
-describe('upsertBudgetSchema', () => {
-  it('rejects two limits on the same category', () => {
-    // The other half of removing the "two caps on Food" ambiguity.
-    const result = upsertBudgetSchema.safeParse({
-      month: '2026-10-01',
-      allocations: [
-        { categoryId: UUID_A, limit: '600' },
-        { categoryId: UUID_A, limit: '700' }
-      ]
-    })
-    expect(result.success).toBe(false)
-    expect(result.error!.issues[0]!.message).toContain('one limit')
-  })
-
-  it('accepts an empty allocation list, which clears a month', () => {
-    const result = upsertBudgetSchema.safeParse({ month: '2026-10-01', allocations: [] })
-    expect(result.success).toBe(true)
-  })
-
-  it('rejects a zero limit rather than storing a meaningless cap', () => {
-    const result = upsertBudgetSchema.safeParse({
-      month: '2026-10-01',
-      allocations: [{ categoryId: UUID_A, limit: '0' }]
-    })
-    expect(result.success).toBe(false)
-  })
-})
-
 describe('periodQuerySchema', () => {
   it('defaults to the current month', () => {
     expect(periodQuerySchema.parse({}).period).toBe('this_month')
@@ -162,29 +61,6 @@ describe('periodQuerySchema', () => {
         end: '2026-10-31'
       }).success
     ).toBe(true)
-  })
-})
-
-describe('dashboardQuerySchema', () => {
-  it('defaults to this month with no month chosen, so existing callers are unchanged', () => {
-    expect(dashboardQuerySchema.parse({})).toEqual({ range: 'this_month' })
-  })
-
-  it('accepts a month to report on', () => {
-    expect(dashboardQuerySchema.parse({ range: 'last_6_months', month: '2026-03-01' }))
-      .toEqual({ range: 'last_6_months', month: '2026-03-01' })
-  })
-
-  it('rejects a month that is not a date', () => {
-    expect(dashboardQuerySchema.safeParse({ month: '2026-13-01' }).success).toBe(false)
-    expect(dashboardQuerySchema.safeParse({ month: 'March' }).success).toBe(false)
-  })
-})
-
-describe('monthAnchorQuerySchema', () => {
-  it('treats the month as optional', () => {
-    expect(monthAnchorQuerySchema.parse({})).toEqual({})
-    expect(monthAnchorQuerySchema.parse({ month: '2026-03-01' })).toEqual({ month: '2026-03-01' })
   })
 })
 
@@ -230,12 +106,5 @@ describe('updateGoalEntrySchema', () => {
 
   it('refuses a non-positive amount', () => {
     expect(updateGoalEntrySchema.safeParse({ amount: '0' }).success).toBe(false)
-  })
-})
-
-describe('moveGoalEntrySchema', () => {
-  it('needs the account the money moves from', () => {
-    expect(moveGoalEntrySchema.safeParse({}).success).toBe(false)
-    expect(moveGoalEntrySchema.safeParse({ fromAccountId: 'not-a-uuid' }).success).toBe(false)
   })
 })

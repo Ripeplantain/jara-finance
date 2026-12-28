@@ -7,5 +7,5 @@ export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const { id } = parseParams(event, z.object({ id: uuidSchema }))
   const input = await parseBody(event, updateGoalSchema)
-  return withDomainErrors(async () => ({ goal: await updateGoal(user.id, id, input) }))
+  return withDomainErrors(async () => ({ goal: await updateGoal(useDb(), user.id, id, input) }))
 })

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { INCOME_FREQUENCIES, INCOME_FREQUENCY_LABELS } from '#shared/schemas/profile'
 import { toApiError } from '~/lib/errors'
 
 definePageMeta({ layout: 'auth' })
@@ -9,8 +8,6 @@ const { user, refresh } = useCurrentUser()
 
 const displayName = ref(user.value?.name ?? '')
 const timezone = ref('Africa/Accra')
-const incomeFrequency = ref<(typeof INCOME_FREQUENCIES)[number]>('monthly')
-const expectedIncome = ref('')
 const error = ref('')
 const fields = ref<Record<string, string>>({})
 const pending = ref(false)
@@ -39,10 +36,7 @@ async function submit() {
       method: 'POST',
       body: {
         displayName: displayName.value,
-        timezone: timezone.value,
-        incomeFrequency: incomeFrequency.value,
-        // Blank means "I don't know", which is stored as null rather than zero.
-        expectedIncome: expectedIncome.value.trim() === '' ? null : expectedIncome.value
+        timezone: timezone.value
       }
     })
     await refresh()
@@ -59,8 +53,8 @@ async function submit() {
 
 <template>
   <div>
-    <h1 class="font-display text-[2.25rem] leading-[1.1] sm:text-[2.5rem]">Set up your money view</h1>
-    <p class="mt-3 text-[0.95rem] text-muted-foreground">This is how Jara works out your months and what you can afford.</p>
+    <h1 class="font-display text-[2.25rem] leading-[1.1] sm:text-[2.5rem]">Set up Jara</h1>
+    <p class="mt-3 text-[0.95rem] text-muted-foreground">Two quick things, then you can plan your first month.</p>
 
     <form class="mt-8 flex flex-col gap-5" @submit.prevent="submit">
         <div class="flex flex-col gap-2">
@@ -81,31 +75,7 @@ async function submit() {
             <option v-for="zone in timezones" :key="zone" :value="zone">{{ zone }}</option>
           </select>
           <p class="text-xs text-muted-foreground">
-            Your months and daily totals are worked out in this timezone.
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <Label for="incomeFrequency">How often do you get paid?</Label>
-          <select
-            id="incomeFrequency"
-            v-model="incomeFrequency"
-            class="field-select"
-          >
-            <option v-for="value in INCOME_FREQUENCIES" :key="value" :value="value">
-              {{ INCOME_FREQUENCY_LABELS[value] }}
-            </option>
-          </select>
-        </div>
-
-        <div class="flex flex-col gap-2">
-          <Label for="expectedIncome">Roughly how much do you earn a month?</Label>
-          <Input id="expectedIncome" v-model="expectedIncome" inputmode="decimal" placeholder="e.g. 3500" />
-          <p class="text-xs text-muted-foreground">
-            Optional — leave it blank if it varies. Jara will use your recorded income instead.
-          </p>
-          <p v-if="fields.expectedIncome" class="text-xs text-destructive">
-            {{ fields.expectedIncome }}
+            This decides when your month starts and ends.
           </p>
         </div>
 

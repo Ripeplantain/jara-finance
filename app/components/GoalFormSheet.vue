@@ -9,13 +9,11 @@ import { toApiError } from '~/lib/errors'
  */
 const props = defineProps<{
   open: boolean
-  accounts: Array<{ accountId: string, name: string }>
   goal?: {
     id: string
     name: string
     targetPesewas: number
     targetDate: string | null
-    accountId: string | null
   }
 }>()
 const emit = defineEmits<{ close: [], saved: [goalId: string] }>()
@@ -23,7 +21,6 @@ const emit = defineEmits<{ close: [], saved: [goalId: string] }>()
 const name = ref('')
 const target = ref('')
 const targetDate = ref('')
-const accountId = ref('')
 const alreadySaved = ref('')
 const error = ref('')
 const fields = ref<Record<string, string>>({})
@@ -38,7 +35,6 @@ watch(() => props.open, (open) => {
   name.value = props.goal?.name ?? ''
   target.value = props.goal ? pesewasToAmountString(props.goal.targetPesewas) : ''
   targetDate.value = props.goal?.targetDate ?? ''
-  accountId.value = props.goal?.accountId ?? ''
   alreadySaved.value = ''
   error.value = ''
   fields.value = {}
@@ -55,8 +51,7 @@ async function submit() {
         body: {
           name: name.value,
           target: target.value,
-          targetDate: targetDate.value || null,
-          accountId: accountId.value || null
+          targetDate: targetDate.value || null
         }
       })
       emit('saved', props.goal.id)
@@ -67,7 +62,6 @@ async function submit() {
           name: name.value,
           target: target.value,
           targetDate: targetDate.value || null,
-          accountId: accountId.value || null,
           alreadySaved: alreadySaved.value.trim() || null
         }
       })
@@ -106,36 +100,12 @@ async function submit() {
         <span>Already saved (optional)</span>
         <input id="goal-saved" v-model="alreadySaved" inputmode="decimal" placeholder="0.00">
       </label>
-      <p v-if="!editing" class="j-small" style="margin: -8px 0 22px">
-        Money you have already put aside for this. Jara records it as planned, not moved, so no
-        balance changes. You can fix it later from the goal's page.
-      </p>
       <p v-if="fields.alreadySaved" class="j-field-error">{{ fields.alreadySaved }}</p>
 
       <label class="j-field">
         <span>By when? (optional)</span>
         <input id="goal-date" v-model="targetDate" type="date">
       </label>
-
-      <label class="j-field">
-        <span>Savings account (optional)</span>
-        <select id="goal-account" v-model="accountId">
-          <option value="">Track only — no account</option>
-          <option v-for="account in accounts" :key="account.accountId" :value="account.accountId">
-            {{ account.name }}
-          </option>
-        </select>
-      </label>
-      <p class="j-small" style="margin: -8px 0 24px">
-        <template v-if="editing">
-          Changing this only affects money you move from now on. Transfers already made stay in the
-          account they went to.
-        </template>
-        <template v-else>
-          Pick an account if you want to move real money into this goal. Without one, Jara tracks
-          your intent but no balance changes.
-        </template>
-      </p>
 
       <p v-if="error" class="j-field-error" role="alert">{{ error }}</p>
 

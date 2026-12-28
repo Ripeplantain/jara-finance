@@ -1,15 +1,5 @@
 import { z } from 'zod'
-import { positiveAmountSchema, textSchema } from './common'
-
-export const INCOME_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'irregular'] as const
-export type IncomeFrequency = (typeof INCOME_FREQUENCIES)[number]
-
-export const INCOME_FREQUENCY_LABELS: Record<IncomeFrequency, string> = {
-  weekly: 'Weekly',
-  biweekly: 'Every two weeks',
-  monthly: 'Monthly',
-  irregular: 'Irregular — it varies'
-}
+import { textSchema } from './common'
 
 /**
  * `timezone` is validated by asking the platform to use it, rather than against
@@ -31,19 +21,13 @@ const timezoneSchema = z
 
 export const onboardingSchema = z.object({
   displayName: textSchema(60, 'Your name'),
-  timezone: timezoneSchema.default('Africa/Accra'),
-  incomeFrequency: z.enum(INCOME_FREQUENCIES).default('monthly'),
-  // Nullable, not zero: "I don't know" is a real answer for irregular earners,
-  // and faking it as zero would quietly poison every affordability figure.
-  expectedIncome: positiveAmountSchema.nullish().transform(value => value ?? null)
+  timezone: timezoneSchema.default('Africa/Accra')
 })
 
 export const updateProfileSchema = z
   .object({
     displayName: textSchema(60, 'Your name').optional(),
-    timezone: timezoneSchema.optional(),
-    incomeFrequency: z.enum(INCOME_FREQUENCIES).optional(),
-    expectedIncome: positiveAmountSchema.nullish().transform(value => value ?? null).optional()
+    timezone: timezoneSchema.optional()
   })
   .refine(value => Object.keys(value).length > 0, 'Nothing to update')
 

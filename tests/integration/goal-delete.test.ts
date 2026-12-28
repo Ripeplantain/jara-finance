@@ -12,9 +12,9 @@ import type { Database } from '~~/server/types/database'
  *
  * The rule is that only an empty goal can go. The check lives in the delete
  * statement, so these assert both outcomes on the rows: an empty goal is gone,
- * and a goal with money, tracked or backed, is left exactly as it was.
+ * and a goal with money is left exactly as it was.
  *
- * Needs `pnpm db:up`, `pnpm db:migrate` and `pnpm db:seed`. Skipped (not
+ * Needs `pnpm db:up` and `pnpm db:migrate`. Skipped (not
  * failed) without a DATABASE_URL.
  */
 const databaseUrl = process.env.DATABASE_URL
@@ -39,7 +39,6 @@ describeWithDb('deleting a goal (real Postgres)', () => {
       name: 'Goal',
       target: 500_000,
       targetDate: null,
-      accountId: null,
       alreadySaved
     })
 
