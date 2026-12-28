@@ -7,8 +7,6 @@ export default defineEventHandler(async (event) => {
   const profile = await updateProfile(user.id, input)
   return {
     displayName: profile.displayName,
-    timezone: profile.timezone,
-    incomeFrequency: profile.incomeFrequency,
-    expectedIncomePesewas: profile.expectedIncomePesewas
+    timezone: profile.timezone
   }
 })

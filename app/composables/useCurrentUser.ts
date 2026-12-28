@@ -4,8 +4,6 @@ interface MeResponse {
     displayName: string
     currency: string
     timezone: string
-    incomeFrequency: string
-    expectedIncomePesewas: number | null
     onboardingCompleted: boolean
   } | null
 }

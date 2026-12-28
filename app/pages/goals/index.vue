@@ -9,15 +9,13 @@ const {
   status: goalsStatus,
   error: goalsLoadError
 } = await useFetch('/api/goals')
-const { data: accountData } = await useFetch('/api/accounts')
 
-const accounts = computed(() => accountData.value?.accounts ?? [])
 const goals = computed(() => goalData.value?.goals ?? [])
 
 // --- Creating a goal -------------------------------------------------------
 const creating = ref(false)
 
-// `/goals?new=1` is how Home and Budgets send someone straight to the new-goal
+// `/goals?new=1` sends someone straight to the new-goal
 // sheet. Opened after mount (the sheet needs the browser) and then dropped from
 // the URL so a refresh or the back button does not reopen it.
 const route = useRoute()
@@ -98,8 +96,7 @@ function dueLine(goal: { status: string, targetDate: string | null, monthsRemain
       <div v-else-if="goals.length === 0" class="j-empty">
         <p>No savings goals yet.</p>
         <p class="j-small">
-          A goal gives your spare money a job. Jara works out what you would need to put aside each
-          month, and tells you if you fall behind.
+          Name what you are saving for and Jara works out how much to put aside each month.
         </p>
         <button type="button" class="j-pill" style="margin-top: 24px" @click="creating = true">Create a goal</button>
       </div>
@@ -138,22 +135,6 @@ function dueLine(goal: { status: string, targetDate: string | null, monthsRemain
                 <span class="j-small"> of <MoneyAmount :pesewas="goal.targetPesewas" hide-zero-decimals /></span>
               </p>
 
-              <!--
-                The two kinds are shown separately on purpose: money that has
-                actually moved and money merely earmarked are different facts, and
-                collapsing them would overstate what the user has put aside.
-              -->
-              <dl v-if="goal.backedPesewas > 0 || goal.trackedPesewas > 0" class="j-goal-facts">
-                <div>
-                  <dt>Moved to savings</dt>
-                  <dd class="j-num"><MoneyAmount :pesewas="goal.backedPesewas" /></dd>
-                </div>
-                <div>
-                  <dt>Planned, not moved</dt>
-                  <dd class="j-num"><MoneyAmount :pesewas="goal.trackedPesewas" /></dd>
-                </div>
-              </dl>
-
               <p v-if="goal.suggestedMonthlyPesewas" class="j-small" style="margin-top: 14px">
                 Put aside about
                 <MoneyAmount :pesewas="goal.suggestedMonthlyPesewas" class="text-foreground" />
@@ -186,18 +167,14 @@ function dueLine(goal: { status: string, targetDate: string | null, monthsRemain
           </article>
         </li>
       </ul>
-
-      <p style="margin-top: 32px">
-        <NuxtLink to="/budgets" class="j-link">Back to budgets</NuxtLink>
-      </p>
     </section>
 
-    <GoalFormSheet :open="creating" :accounts="accounts" @close="creating = false" @saved="onCreated" />
+    <GoalFormSheet :open="creating" @close="creating = false" @saved="onCreated" />
 
     <GoalContributionSheet
       :open="contributingTo !== null"
       :goal="contributingGoal"
-      :accounts="accounts"
+     
       @close="contributingTo = null"
       @saved="onContributed"
     />

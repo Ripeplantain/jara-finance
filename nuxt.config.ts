@@ -13,8 +13,6 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css', '~/assets/css/v1.css'],
 
-  // Goals now live inside Budgets.
-
   vite: {
     plugins: [tailwindcss()]
   },
@@ -50,13 +48,6 @@ export default defineNuxtConfig({
     databaseUrl: process.env.DATABASE_URL || '',
     betterAuthSecret: process.env.BETTER_AUTH_SECRET || '',
     betterAuthUrl: process.env.BETTER_AUTH_URL || 'http://localhost:3000',
-    // AI provider is swappable: 'openrouter' | 'anthropic' | 'openai'
-    aiProvider: process.env.AI_PROVIDER || 'openrouter',
-    aiModel: process.env.AI_MODEL || '',
-    openrouterApiKey: process.env.OPENROUTER_API_KEY || '',
-    anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
-    openaiApiKey: process.env.OPENAI_API_KEY || '',
-    aiDailyMessageLimit: process.env.AI_DAILY_MESSAGE_LIMIT || '25',
     public: {
       appName: 'Jara Finance',
       defaultCurrency: 'GHS',
@@ -66,13 +57,13 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'Jara — know where your money goes',
+      title: 'Jara — plan your month',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         {
           name: 'description',
           content:
-            'Jara Finance is an AI-powered personal finance coach. Track income and expenses, build budgets, hit savings goals, and know what you can afford.'
+            'Jara is a simple monthly money planner. Plan your month, log what you spend, and see what is left.'
         },
         // Matches the deep teal primary (--primary, light theme).
         { name: 'theme-color', content: '#14574f' }

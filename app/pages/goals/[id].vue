@@ -12,8 +12,6 @@ const {
   status,
   error: loadError
 } = await useFetch(() => `/api/goals/${goalId.value}`)
-const { data: accountData } = await useFetch('/api/accounts')
-const accounts = computed(() => accountData.value?.accounts ?? [])
 
 const goal = computed(() => detail.value?.goal ?? null)
 const entries = computed(() => detail.value?.entries ?? [])
@@ -80,8 +78,7 @@ async function onGoalSaved() {
 async function onContributionSaved() {
   addingMoney.value = false
   editingEntry.value = null
-  // The list of goals and the Budgets page both show these totals.
-  await refreshNuxtData()
+  await refresh()
 }
 
 const { confirm } = useConfirm()
@@ -109,7 +106,7 @@ async function deleteGoal() {
   if (!g || deleting.value) return
   if (!await confirm({
     title: `Delete ${g.name}?`,
-    description: 'Nothing has gone into it, so no money is affected. This cannot be undone.',
+    description: 'This cannot be undone.',
     confirmLabel: 'Delete goal',
     tone: 'danger',
     icon: 'trash'
@@ -205,21 +202,6 @@ async function deleteGoal() {
           </p>
           <p class="j-gd-standing">{{ standing }}</p>
 
-          <!--
-            Kept apart on purpose: money that really moved and money merely
-            planned are different facts, and one total would blur them.
-          -->
-          <dl class="j-goal-facts">
-            <div>
-              <dt>Moved to savings{{ goal.accountName ? ` · ${goal.accountName}` : '' }}</dt>
-              <dd class="j-num"><MoneyAmount :pesewas="goal.backedPesewas" /></dd>
-            </div>
-            <div>
-              <dt>Planned, not moved</dt>
-              <dd class="j-num"><MoneyAmount :pesewas="goal.trackedPesewas" /></dd>
-            </div>
-          </dl>
-
           <button
             v-if="isActive && goal.remainingPesewas <= 0"
             type="button"
@@ -241,7 +223,7 @@ async function deleteGoal() {
         <div v-if="entries.length === 0" class="j-empty">
           <p>Nothing has gone into this goal yet.</p>
           <p class="j-small">
-            Already have some saved? Add it as a contribution and it counts from today.
+            Already have some saved? Add it here and it counts from today.
           </p>
           <button v-if="isActive" type="button" class="j-pill" style="margin-top: 24px" @click="addingMoney = true">
             Add money
@@ -256,10 +238,7 @@ async function deleteGoal() {
                 <button type="button" class="j-gd-entry" aria-haspopup="dialog" @click="editingEntry = entry">
                   <span class="when">{{ formatDayShort(entry.occurredOn) }}</span>
                   <span class="what">
-                    <span class="kind" :class="entry.linkedTransactionId ? 'is-moved' : 'is-planned'">
-                      {{ entry.linkedTransactionId ? 'Moved to savings' : 'Planned, not moved' }}
-                    </span>
-                    <span v-if="entry.note" class="note">{{ entry.note }}</span>
+                    <span class="kind">{{ entry.note || 'Added to goal' }}</span>
                   </span>
                   <MoneyAmount class="amt" size="plain" :pesewas="entry.amountPesewas" />
                   <ChevronRight :size="16" aria-hidden="true" class="go" />
@@ -274,7 +253,6 @@ async function deleteGoal() {
     <GoalFormSheet
       :open="editingGoal"
       :goal="goal ?? undefined"
-      :accounts="accounts"
       @close="editingGoal = false"
       @saved="onGoalSaved"
     />
@@ -282,7 +260,6 @@ async function deleteGoal() {
     <GoalContributionSheet
       :open="addingMoney || editingEntry !== null"
       :goal="goal"
-      :accounts="accounts"
       :entry="editingEntry"
       @close="addingMoney = false; editingEntry = null"
       @saved="onContributionSaved"

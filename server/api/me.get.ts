@@ -26,8 +26,6 @@ export default defineEventHandler(async (event) => {
           displayName: profile.displayName,
           currency: profile.currency,
           timezone: profile.timezone,
-          incomeFrequency: profile.incomeFrequency,
-          expectedIncomePesewas: profile.expectedIncomePesewas,
           onboardingCompleted: profile.onboardingCompletedAt !== null
         }
       : null

@@ -4,10 +4,8 @@ import { profiles } from '../database/schema'
 import type { Database } from '../types/database'
 
 /**
- * The profile carries the two settings every other calculation depends on:
- * `timezone` (which decides what "this month" is) and `expectedIncomePesewas`
- * (which the affordability maths uses when there isn't enough history to infer
- * income). It is created once, at onboarding.
+ * The profile carries the setting every month depends on: `timezone`, which
+ * decides what "this month" is. It is created once, at onboarding.
  */
 
 export async function getProfile(userId: string) {
@@ -32,8 +30,6 @@ export async function completeOnboarding(userId: string, input: OnboardingInput)
     userId,
     displayName: input.displayName,
     timezone: input.timezone,
-    incomeFrequency: input.incomeFrequency,
-    expectedIncomePesewas: input.expectedIncome,
     onboardingCompletedAt: new Date(),
     updatedAt: new Date()
   }
@@ -53,10 +49,6 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
     .set({
       ...(input.displayName !== undefined && { displayName: input.displayName }),
       ...(input.timezone !== undefined && { timezone: input.timezone }),
-      ...(input.incomeFrequency !== undefined && { incomeFrequency: input.incomeFrequency }),
-      ...(input.expectedIncome !== undefined && {
-        expectedIncomePesewas: input.expectedIncome
-      }),
       updatedAt: new Date()
     })
     .where(eq(profiles.userId, userId))
