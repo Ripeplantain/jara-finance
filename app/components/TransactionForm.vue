@@ -18,6 +18,7 @@ const props = defineProps<{
     amountPesewas: number
     occurredOn: string
     note: string | null
+    goalId: string | null
   }
 }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -32,7 +33,10 @@ const amount = ref(props.entry ? pesewasToAmountString(props.entry.amountPesewas
 const occurredOn = ref(props.entry?.occurredOn ?? todayInTimezone(timezone.value))
 const note = ref(props.entry?.note ?? '')
 
+const goalId = ref(props.entry?.goalId ?? '')
+
 const items = ref<Array<{ id: string, group: PlanGroup, name: string }>>([])
+const goals = ref<Array<{ id: string, name: string, status: string }>>([])
 const loading = ref(true)
 const pending = ref(false)
 const error = ref('')
@@ -40,18 +44,46 @@ const fields = ref<Record<string, string>>({})
 
 const choices = computed(() => items.value.filter(item => item.group === group.value))
 const naming = computed(() => itemId.value === NEW_ITEM)
+// A finished goal is only offered on a transaction that already went towards it.
+const goalChoices = computed(() => group.value !== 'savings'
+  ? []
+  : goals.value.filter(goal => goal.status === 'active' || goal.id === props.entry?.goalId))
 
 function chooseGroup(next: PlanGroup) {
   group.value = next
   // An item belongs to one group, so the old choice no longer applies. With
   // nothing to pick from, go straight to naming one.
   itemId.value = choices.value.length === 0 ? NEW_ITEM : ''
+  goalId.value = ''
   fields.value = {}
+}
+
+/**
+ * Saving for "Laptop" is nearly always filed under "Laptop", so offer that. A
+ * later goal replaces an earlier suggestion, but never what the user chose.
+ */
+let suggestion = ''
+const chosenItem = () => naming.value ? `new:${newName.value}` : itemId.value
+function suggestItem() {
+  const goal = goals.value.find(candidate => candidate.id === goalId.value)
+  const untouched = ['', 'new:', suggestion].includes(chosenItem())
+  if (!goal || !untouched) return
+  const match = choices.value.find(item => item.name.toLowerCase() === goal.name.toLowerCase())
+  itemId.value = match?.id ?? NEW_ITEM
+  newName.value = match ? '' : goal.name.slice(0, 60)
+  suggestion = chosenItem()
 }
 
 onMounted(async () => {
   try {
-    items.value = (await $fetch('/api/plan/items')).items
+    const [plan, saved] = await Promise.all([
+      $fetch('/api/plan/items'),
+      // A goal is optional, so failing to load them must not block the form. An
+      // entry being edited keeps the goal it has.
+      $fetch('/api/goals').catch(() => ({ goals: [] }))
+    ])
+    items.value = plan.items
+    goals.value = saved.goals
     if (!props.entry && choices.value.length === 0) itemId.value = NEW_ITEM
   } catch {
     error.value = 'Could not load your items. Close this and try again.'
@@ -75,7 +107,8 @@ async function submit() {
           : { itemId: itemId.value }),
         amount: amount.value,
         occurredOn: occurredOn.value,
-        note: note.value || null
+        note: note.value || null,
+        goalId: goalId.value || null
       }
     })
     emit('saved')
@@ -115,6 +148,17 @@ async function submit() {
         {{ PLAN_GROUP_LABELS[option] }}
       </button>
     </div>
+
+    <template v-if="goalChoices.length > 0">
+      <label class="j-field">
+        <span>Goal (optional)</span>
+        <select id="entry-goal" v-model="goalId" @change="suggestItem">
+          <option value="">No goal</option>
+          <option v-for="goal in goalChoices" :key="goal.id" :value="goal.id">{{ goal.name }}</option>
+        </select>
+      </label>
+      <p v-if="fields.goalId" class="j-field-error">{{ fields.goalId }}</p>
+    </template>
 
     <label class="j-field">
       <span>What for?</span>

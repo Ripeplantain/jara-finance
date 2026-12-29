@@ -30,7 +30,9 @@ async function remove() {
   const entry = editing.value
   if (!entry || !await confirm({
     title: 'Delete this transaction?',
-    description: 'It will come out of that month’s totals. This cannot be undone.',
+    description: entry.goalName
+      ? `It will come out of that month’s totals and out of ${entry.goalName}. This cannot be undone.`
+      : 'It will come out of that month’s totals. This cannot be undone.',
     confirmLabel: 'Delete',
     tone: 'danger',
     icon: 'trash'
@@ -90,7 +92,7 @@ async function remove() {
             <span class="min-w-0">
               <span class="t" style="display: block">{{ entry.itemName }}</span>
               <span class="s" style="display: block; overflow-wrap: anywhere">
-                {{ PLAN_GROUP_LABELS[entry.group] }}<template v-if="entry.note"> · {{ entry.note }}</template>
+                {{ PLAN_GROUP_LABELS[entry.group] }}<template v-if="entry.goalName"> · Goal: {{ entry.goalName }}</template><template v-if="entry.note"> · {{ entry.note }}</template>
               </span>
             </span>
             <MoneyAmount

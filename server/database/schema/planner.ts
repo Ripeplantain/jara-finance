@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { createdAt, pesewas, updatedAt } from './columns'
 import { user } from './auth'
+import { goals } from './goals'
 
 export const planGroup = pgEnum('plan_group', ['income', 'bills', 'expenses', 'savings', 'debt'])
 
@@ -91,6 +92,9 @@ export const planAmounts = pgTable(
  * A transaction. The amount is a positive magnitude; whether it is money in or
  * out comes from its item's group. `occurredOn` is a calendar date, and it alone
  * decides which month the entry counts in.
+ *
+ * `goalId` marks savings put towards a goal. The goal's total reads this row, so
+ * the money is recorded once and an edit here can never leave the goal behind.
  */
 export const planEntries = pgTable(
   'plan_entries',
@@ -104,6 +108,8 @@ export const planEntries = pgTable(
       // No action, not restrict: still refuses to orphan an entry, but is checked
       // after the cascades from deleting a user have finished.
       .references(() => planItems.id, { onDelete: 'no action' }),
+    // No action for the same reason: a goal with money in it cannot be deleted.
+    goalId: uuid().references(() => goals.id, { onDelete: 'no action' }),
     amountPesewas: pesewas().notNull(),
     occurredOn: date({ mode: 'string' }).notNull(),
     note: text(),
@@ -113,6 +119,7 @@ export const planEntries = pgTable(
   table => [
     index('plan_entries_user_date_idx').on(table.userId, table.occurredOn.desc()),
     index('plan_entries_item_idx').on(table.itemId),
+    index('plan_entries_goal_idx').on(table.goalId),
     check('plan_entries_amount_positive', sql`${table.amountPesewas} > 0`)
   ]
 )

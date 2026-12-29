@@ -79,7 +79,8 @@ left = carried over + money in − money out     // out = bills + expenses + sav
 - Totals join on the item's id, never its name, and an entry's date alone decides its month.
 - Carry-over is a switch on the month, not an amount. It is worked out from earlier entries, so
   correcting last month corrects this one.
-- Goals are separate: logging savings in the plan does not add to a goal.
+- A savings transaction can name a goal, and the goal's total reads that same row. Money added on the
+  goal itself, such as what was saved before using Jara, does not come out of any month.
 
 ### Tables from before the planner
 

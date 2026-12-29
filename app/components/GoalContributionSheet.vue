@@ -92,6 +92,10 @@ async function remove() {
         <input id="contribution-note" v-model="note">
       </label>
 
+      <p v-if="!editing" class="j-small" style="margin-bottom: 20px">
+        This does not come out of your month. If it should, add a Savings transaction and choose this goal there instead.
+      </p>
+
       <p v-if="error" class="j-field-error" role="alert">{{ error }}</p>
 
       <button type="submit" class="j-pill" style="width: 100%" :disabled="pending">

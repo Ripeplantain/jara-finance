@@ -235,7 +235,21 @@ async function deleteGoal() {
             <h3 class="j-eyebrow">{{ formatMonthHeading(group.month) }}</h3>
             <ul class="j-gd-entries">
               <li v-for="entry in group.rows" :key="entry.id">
-                <button type="button" class="j-gd-entry" aria-haspopup="dialog" @click="editingEntry = entry">
+                <!-- A transaction belongs to its month, so it is changed there and this total follows. -->
+                <NuxtLink
+                  v-if="entry.source === 'transaction'"
+                  :to="{ path: '/transactions', query: { month: entry.occurredOn.slice(0, 7) } }"
+                  class="j-gd-entry"
+                >
+                  <span class="when">{{ formatDayShort(entry.occurredOn) }}</span>
+                  <span class="what">
+                    <span class="kind">{{ entry.note || entry.itemName }}</span>
+                    <span class="note">From your transactions</span>
+                  </span>
+                  <MoneyAmount class="amt" size="plain" :pesewas="entry.amountPesewas" />
+                  <ChevronRight :size="16" aria-hidden="true" class="go" />
+                </NuxtLink>
+                <button v-else type="button" class="j-gd-entry" aria-haspopup="dialog" @click="editingEntry = entry">
                   <span class="when">{{ formatDayShort(entry.occurredOn) }}</span>
                   <span class="what">
                     <span class="kind">{{ entry.note || 'Added to goal' }}</span>
