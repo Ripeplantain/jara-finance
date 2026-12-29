@@ -1,11 +1,11 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import type {
   ContributeToGoalInput,
   CreateGoalInput,
   UpdateGoalEntryInput,
   UpdateGoalInput
 } from '#shared/schemas/goals'
-import { assertSafePesewas, dividePesewas } from '#shared/money/pesewas'
+import { addPesewas, assertSafePesewas, dividePesewas } from '#shared/money/pesewas'
 import { deriveProgress, type Progress } from '#shared/money/progress'
 import {
   compareIsoDates,
@@ -14,13 +14,15 @@ import {
   todayInTimezone,
   type IsoDate
 } from '#shared/period/month'
-import { goalEntries, goals } from '../database/schema'
+import { goalEntries, goals, planEntries, planItems } from '../database/schema'
 import type { Database } from '../types/database'
 
 /**
  * Savings goals and what has been put towards them.
  *
- * Progress is always summed from the contributions, never stored.
+ * Money reaches a goal in two ways: a savings transaction that names it, which
+ * also comes out of the month, or a contribution added on the goal itself, which
+ * does not. Progress is always summed from both, never stored.
  */
 
 export interface GoalProgress extends Progress {
@@ -47,6 +49,27 @@ export async function queryGoals(
 ): Promise<GoalProgress[]> {
   const today = todayInTimezone(timezone, now)
 
+  // Summed separately before joining: joining both sets of rows to the goal at
+  // once would count each contribution once per transaction.
+  const contributed = db
+    .select({
+      goalId: goalEntries.goalId,
+      total: sql<string>`sum(${goalEntries.amountPesewas})::text`.as('contributed_total')
+    })
+    .from(goalEntries)
+    .where(eq(goalEntries.userId, userId))
+    .groupBy(goalEntries.goalId)
+    .as('contributed')
+  const transacted = db
+    .select({
+      goalId: planEntries.goalId,
+      total: sql<string>`sum(${planEntries.amountPesewas})::text`.as('transacted_total')
+    })
+    .from(planEntries)
+    .where(eq(planEntries.userId, userId))
+    .groupBy(planEntries.goalId)
+    .as('transacted')
+
   const rows = await db
     .select({
       id: goals.id,
@@ -54,18 +77,21 @@ export async function queryGoals(
       targetPesewas: goals.targetPesewas,
       targetDate: goals.targetDate,
       status: goals.status,
-      saved: sql<string>`coalesce(sum(${goalEntries.amountPesewas}), 0)::text`
+      contributed: contributed.total,
+      transacted: transacted.total
     })
     .from(goals)
-    // The entry join is scoped by `userId` as well as `goalId`: ownership is
-    // asserted at every hop rather than inferred from a foreign key.
-    .leftJoin(goalEntries, and(eq(goalEntries.goalId, goals.id), eq(goalEntries.userId, userId)))
+    .leftJoin(contributed, eq(contributed.goalId, goals.id))
+    .leftJoin(transacted, eq(transacted.goalId, goals.id))
     .where(eq(goals.userId, userId))
-    .groupBy(goals.id)
     .orderBy(asc(goals.status), asc(goals.targetDate), asc(goals.name))
 
   return rows.map((row) => {
-    const progress = deriveProgress(assertSafePesewas(Number(row.saved), 'saved'), row.targetPesewas)
+    const saved = addPesewas(
+      assertSafePesewas(Number(row.contributed ?? 0), 'contributed'),
+      assertSafePesewas(Number(row.transacted ?? 0), 'transacted')
+    )
+    const progress = deriveProgress(saved, row.targetPesewas)
     const monthsRemaining = row.targetDate
       ? Math.max(0, monthsBetween(startOfMonth(today), startOfMonth(row.targetDate)))
       : null
@@ -154,7 +180,8 @@ export async function removeGoal(db: Database, userId: string, goalId: string) {
       and(
         eq(goals.id, goalId),
         eq(goals.userId, userId),
-        sql`not exists (select 1 from ${goalEntries} where ${goalEntries.goalId} = ${goals.id})`
+        sql`not exists (select 1 from ${goalEntries} where ${goalEntries.goalId} = ${goals.id})`,
+        sql`not exists (select 1 from ${planEntries} where ${planEntries.goalId} = ${goals.id})`
       )
     )
     .returning({ id: goals.id })
@@ -165,7 +192,7 @@ export async function removeGoal(db: Database, userId: string, goalId: string) {
   await assertOwnedGoal(db, userId, goalId)
   throw createError({
     statusCode: 409,
-    statusMessage: 'This goal has money in it. Remove its contributions before deleting it.'
+    statusMessage: 'This goal has money in it. Remove what has gone in before deleting it.'
   })
 }
 
@@ -220,23 +247,43 @@ export async function deleteGoalEntry(db: Database, userId: string, entryId: str
   return { deleted: true }
 }
 
-/** One goal with its progress and contributions, newest first. */
+/** One goal with its progress and everything that went into it, newest first. */
 export async function getGoalDetail(db: Database, userId: string, timezone: string, goalId: string) {
-  const [all, entries] = await Promise.all([
+  const [all, contributions, transactions] = await Promise.all([
     queryGoals(db, userId, timezone),
     db
       .select({
         id: goalEntries.id,
         amountPesewas: goalEntries.amountPesewas,
         occurredOn: goalEntries.occurredOn,
-        note: goalEntries.note
+        note: goalEntries.note,
+        createdAt: goalEntries.createdAt
       })
       .from(goalEntries)
-      .where(and(eq(goalEntries.goalId, goalId), eq(goalEntries.userId, userId)))
-      .orderBy(desc(goalEntries.occurredOn), desc(goalEntries.createdAt))
+      .where(and(eq(goalEntries.goalId, goalId), eq(goalEntries.userId, userId))),
+    db
+      .select({
+        id: planEntries.id,
+        amountPesewas: planEntries.amountPesewas,
+        occurredOn: planEntries.occurredOn,
+        note: planEntries.note,
+        itemName: planItems.name,
+        createdAt: planEntries.createdAt
+      })
+      .from(planEntries)
+      .innerJoin(planItems, and(eq(planItems.id, planEntries.itemId), eq(planItems.userId, userId)))
+      .where(and(eq(planEntries.goalId, goalId), eq(planEntries.userId, userId)))
   ])
   const goal = all.find(candidate => candidate.id === goalId)
   if (!goal) throw goalNotFound()
+
+  // `source` tells the page where a row is edited: a transaction belongs to its
+  // month, so it is changed there and this total follows.
+  const entries = [
+    ...contributions.map(row => ({ ...row, source: 'contribution' as const, itemName: null })),
+    ...transactions.map(row => ({ ...row, source: 'transaction' as const }))
+  ].sort((a, b) =>
+    compareIsoDates(b.occurredOn, a.occurredOn) || b.createdAt.getTime() - a.createdAt.getTime())
   return { goal, entries }
 }
 

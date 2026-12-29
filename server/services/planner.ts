@@ -3,7 +3,7 @@ import type { CopyPlanInput, EntryInput, SavePlanInput } from '#shared/schemas/p
 import { assertSafePesewas, sumPesewas } from '#shared/money/pesewas'
 import { endOfMonth, monthLabel, startOfMonth, type IsoDate } from '#shared/period/month'
 import { carriedInto, summarisePlan, type PlanGroup } from '#shared/planner/plan'
-import { planAmounts, planEntries, planItems, planMonths } from '../database/schema'
+import { goals, planAmounts, planEntries, planItems, planMonths } from '../database/schema'
 import type { Database, DatabaseTransaction } from '../types/database'
 
 /**
@@ -201,10 +201,13 @@ export async function listEntries(db: Database, userId: string, date: IsoDate, g
       group: planItems.group,
       amountPesewas: planEntries.amountPesewas,
       occurredOn: planEntries.occurredOn,
-      note: planEntries.note
+      note: planEntries.note,
+      goalId: planEntries.goalId,
+      goalName: goals.name
     })
     .from(planEntries)
     .innerJoin(planItems, and(eq(planItems.id, planEntries.itemId), eq(planItems.userId, userId)))
+    .leftJoin(goals, and(eq(goals.id, planEntries.goalId), eq(goals.userId, userId)))
     .where(
       and(
         eq(planEntries.userId, userId),
@@ -228,12 +231,14 @@ export async function listEntries(db: Database, userId: string, date: IsoDate, g
 
 export async function createEntry(db: Database, userId: string, input: EntryInput) {
   return db.transaction(async (tx) => {
-    const itemId = await resolveItem(tx, userId, input)
+    const item = await resolveItem(tx, userId, input)
+    await assertGoalAllowed(tx, userId, input.goalId, item.group)
     const [entry] = await tx
       .insert(planEntries)
       .values({
         userId,
-        itemId,
+        itemId: item.id,
+        goalId: input.goalId,
         amountPesewas: input.amount,
         occurredOn: input.occurredOn,
         note: input.note
@@ -245,11 +250,13 @@ export async function createEntry(db: Database, userId: string, input: EntryInpu
 
 export async function updateEntry(db: Database, userId: string, entryId: string, input: EntryInput) {
   return db.transaction(async (tx) => {
-    const itemId = await resolveItem(tx, userId, input)
+    const item = await resolveItem(tx, userId, input)
+    await assertGoalAllowed(tx, userId, input.goalId, item.group)
     const [entry] = await tx
       .update(planEntries)
       .set({
-        itemId,
+        itemId: item.id,
+        goalId: input.goalId,
         amountPesewas: input.amount,
         occurredOn: input.occurredOn,
         note: input.note,
@@ -279,15 +286,32 @@ function entryNotFound() {
   return createError({ statusCode: 404, statusMessage: 'Transaction not found' })
 }
 
-async function resolveItem(db: Db, userId: string, input: EntryInput): Promise<string> {
-  if (input.newItem) return findOrCreateItem(db, userId, input.newItem.group, input.newItem.name)
+async function resolveItem(db: Db, userId: string, input: EntryInput): Promise<{ id: string, group: PlanGroup }> {
+  if (input.newItem) {
+    const { group, name } = input.newItem
+    return { id: await findOrCreateItem(db, userId, group, name), group }
+  }
   const [item] = await db
-    .select({ id: planItems.id })
+    .select({ id: planItems.id, group: planItems.group })
     .from(planItems)
     .where(and(eq(planItems.id, input.itemId!), eq(planItems.userId, userId)))
     .limit(1)
   if (!item) throw itemNotFound()
-  return item.id
+  return item
+}
+
+/** Only savings can go towards a goal, and only one of the user's own. */
+async function assertGoalAllowed(db: Db, userId: string, goalId: string | null, group: PlanGroup) {
+  if (goalId === null) return
+  if (group !== 'savings') {
+    throw createError({ statusCode: 400, statusMessage: 'Only savings can go towards a goal' })
+  }
+  const [goal] = await db
+    .select({ id: goals.id })
+    .from(goals)
+    .where(and(eq(goals.id, goalId), eq(goals.userId, userId)))
+    .limit(1)
+  if (!goal) throw createError({ statusCode: 404, statusMessage: 'Goal not found' })
 }
 
 function itemNotFound() {

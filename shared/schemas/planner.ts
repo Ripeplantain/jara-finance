@@ -43,6 +43,8 @@ const entryFields = z.object({
   itemId: uuidSchema.optional(),
   /** Files the entry under an item made on the spot, for spending nobody planned. */
   newItem: newItemSchema.optional(),
+  /** The goal this went towards. Savings only. */
+  goalId: uuidSchema.nullish().transform(value => value ?? null),
   amount: positiveAmountSchema,
   occurredOn: isoDateSchema,
   note: optionalTextSchema(280)

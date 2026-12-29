@@ -251,6 +251,51 @@ test.describe('goals', () => {
   })
 })
 
+test.describe('saving towards a goal', () => {
+  test('one savings transaction updates the month and the goal', async ({ page }) => {
+    await signUp(page)
+    await completeOnboarding(page)
+    await gotoReady(page, '/goals')
+    await page.getByRole('button', { name: 'New goal' }).click()
+    const form = page.getByRole('dialog', { name: 'New goal' })
+    await form.getByLabel('What for?').fill('Laptop')
+    await form.getByLabel('Target amount').fill('5000')
+    await form.getByRole('button', { name: 'Create goal' }).click()
+    await expect(form).toBeHidden()
+
+    await gotoReady(page, '/')
+    await addEntry(page, 'Income', 'Salary', '1000')
+    await page.getByRole('button', { name: 'Add transaction' }).first().click()
+    const sheet = page.getByRole('dialog', { name: 'Add transaction' })
+    await sheet.getByLabel('Amount').fill('300')
+    await expect(sheet.getByLabel('Goal (optional)')).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Savings', exact: true }).click()
+    await sheet.getByLabel('Goal (optional)').selectOption({ label: 'Laptop' })
+    // The goal's own name is offered, so there is nothing more to type.
+    await expect(sheet.getByLabel('Name it')).toHaveValue('Laptop')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(sheet).toBeHidden()
+    await expect(page.locator('.j-hero-fig')).toHaveText('GH₵700.00')
+
+    await page.getByRole('link', { name: 'Goals' }).first().click()
+    await expect(page.locator('article').filter({ hasText: 'Laptop' })).toContainText('GH₵300.00')
+    await page.getByRole('link', { name: 'Details and edit' }).click()
+    await page.getByRole('link', { name: /From your transactions/ }).click()
+    await expect(page).toHaveURL(/\/transactions/)
+    await expect(page.locator('.j-entry', { hasText: 'Goal: Laptop' })).toBeVisible()
+
+    // Changing the transaction changes the goal.
+    await page.locator('.j-entry', { hasText: 'Goal: Laptop' }).click()
+    const edit = page.getByRole('dialog', { name: 'Edit transaction' })
+    await expect(edit.getByLabel('Goal (optional)')).toHaveValue(/.+/)
+    await edit.getByLabel('Amount').fill('450')
+    await edit.getByRole('button', { name: 'Save changes' }).click()
+    await expect(edit).toBeHidden()
+    await gotoReady(page, '/goals')
+    await expect(page.locator('article').filter({ hasText: 'Laptop' })).toContainText('GH₵450.00')
+  })
+})
+
 test.describe('confirmations', () => {
   test('signing out asks first, and only confirming signs out', async ({ page }) => {
     await signUp(page)
