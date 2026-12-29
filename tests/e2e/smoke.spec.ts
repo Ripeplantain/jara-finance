@@ -262,6 +262,7 @@ test.describe('saving towards a goal', () => {
     await form.getByLabel('Target amount').fill('5000')
     await form.getByRole('button', { name: 'Create goal' }).click()
     await expect(form).toBeHidden()
+    await page.request.post('/api/goals', { data: { name: 'Phone', target: '900' } })
 
     await gotoReady(page, '/')
     await addEntry(page, 'Income', 'Salary', '1000')
@@ -270,6 +271,9 @@ test.describe('saving towards a goal', () => {
     await sheet.getByLabel('Amount').fill('300')
     await expect(sheet.getByLabel('Goal (optional)')).toHaveCount(0)
     await sheet.getByRole('button', { name: 'Savings', exact: true }).click()
+    await sheet.getByLabel('Goal (optional)').selectOption({ label: 'Phone' })
+    await expect(sheet.getByLabel('Name it')).toHaveValue('Phone')
+    // Changing the goal changes the suggestion with it.
     await sheet.getByLabel('Goal (optional)').selectOption({ label: 'Laptop' })
     // The goal's own name is offered, so there is nothing more to type.
     await expect(sheet.getByLabel('Name it')).toHaveValue('Laptop')
@@ -279,7 +283,7 @@ test.describe('saving towards a goal', () => {
 
     await page.getByRole('link', { name: 'Goals' }).first().click()
     await expect(page.locator('article').filter({ hasText: 'Laptop' })).toContainText('GH₵300.00')
-    await page.getByRole('link', { name: 'Details and edit' }).click()
+    await page.getByRole('link', { name: 'Laptop', exact: true }).click()
     await page.getByRole('link', { name: /From your transactions/ }).click()
     await expect(page).toHaveURL(/\/transactions/)
     await expect(page.locator('.j-entry', { hasText: 'Goal: Laptop' })).toBeVisible()
@@ -294,6 +298,20 @@ test.describe('saving towards a goal', () => {
     await gotoReady(page, '/goals')
     await expect(page.locator('article').filter({ hasText: 'Laptop' })).toContainText('GH₵450.00')
   })
+})
+
+test('the transaction form still works when goals cannot be loaded', async ({ page }) => {
+  await signUp(page)
+  await completeOnboarding(page)
+  await gotoReady(page, '/transactions')
+  await addEntry(page, 'Expenses', 'Food', '20')
+  await page.route('**/api/goals', route => route.fulfill({ status: 500 }))
+  await page.getByRole('button', { name: 'Add transaction' }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Add transaction' })
+  await sheet.getByLabel('What for?').selectOption({ label: 'Food' })
+  await sheet.getByLabel('Amount').fill('5')
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('.j-entry')).toHaveCount(2)
 })
 
 test.describe('confirmations', () => {

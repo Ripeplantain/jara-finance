@@ -58,19 +58,30 @@ function chooseGroup(next: PlanGroup) {
   fields.value = {}
 }
 
-/** Saving for "Laptop" is nearly always filed under "Laptop", so offer that. */
+/**
+ * Saving for "Laptop" is nearly always filed under "Laptop", so offer that. A
+ * later goal replaces an earlier suggestion, but never what the user chose.
+ */
+let suggestion = ''
+const chosenItem = () => naming.value ? `new:${newName.value}` : itemId.value
 function suggestItem() {
   const goal = goals.value.find(candidate => candidate.id === goalId.value)
-  const untouched = itemId.value === '' || (naming.value && newName.value === '')
+  const untouched = ['', 'new:', suggestion].includes(chosenItem())
   if (!goal || !untouched) return
   const match = choices.value.find(item => item.name.toLowerCase() === goal.name.toLowerCase())
   itemId.value = match?.id ?? NEW_ITEM
-  if (!match) newName.value = goal.name.slice(0, 60)
+  newName.value = match ? '' : goal.name.slice(0, 60)
+  suggestion = chosenItem()
 }
 
 onMounted(async () => {
   try {
-    const [plan, saved] = await Promise.all([$fetch('/api/plan/items'), $fetch('/api/goals')])
+    const [plan, saved] = await Promise.all([
+      $fetch('/api/plan/items'),
+      // A goal is optional, so failing to load them must not block the form. An
+      // entry being edited keeps the goal it has.
+      $fetch('/api/goals').catch(() => ({ goals: [] }))
+    ])
     items.value = plan.items
     goals.value = saved.goals
     if (!props.entry && choices.value.length === 0) itemId.value = NEW_ITEM
